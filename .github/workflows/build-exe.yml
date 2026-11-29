@@ -72,15 +72,22 @@ jobs:
           Expand-Archive -Path exiftool.zip -DestinationPath exiftool_extraido
 
           # Dependendo da fonte, o zip pode vir com os arquivos soltos na
-          # raiz ou dentro de uma subpasta — por isso procuramos em
-          # qualquer nível, em vez de assumir uma estrutura fixa.
-          $exeOriginal = Get-ChildItem -Path exiftool_extraido -Recurse -Filter "exiftool(-k).exe" | Select-Object -First 1
+          # raiz ou dentro de uma subpasta, e o executável pode se chamar
+          # "exiftool(-k).exe" (distribuição oficial) ou "ExifTool.exe"
+          # (launcher usado pelo oliverbetz.de) — por isso aceitamos os
+          # dois nomes e procuramos em qualquer nível, em vez de assumir
+          # uma estrutura fixa.
+          $nomesExeAceitos = @("exiftool(-k).exe", "exiftool.exe", "ExifTool.exe")
+          $exeOriginal = Get-ChildItem -Path exiftool_extraido -Recurse -File |
+            Where-Object { $nomesExeAceitos -contains $_.Name } |
+            Select-Object -First 1
           $pastaFiles = Get-ChildItem -Path exiftool_extraido -Recurse -Directory -Filter "exiftool_files" | Select-Object -First 1
           if (-not $exeOriginal -or -not $pastaFiles) {
             Write-Host "Conteudo extraido:"
             Get-ChildItem -Path exiftool_extraido -Recurse | ForEach-Object { Write-Host $_.FullName }
-            throw "Não encontrei 'exiftool(-k).exe' e/ou a pasta 'exiftool_files' dentro do zip baixado."
+            throw "Não encontrei o executável do ExifTool e/ou a pasta 'exiftool_files' dentro do zip baixado."
           }
+          Write-Host "Executavel do ExifTool encontrado em: $($exeOriginal.FullName)"
           Copy-Item $exeOriginal.FullName -Destination "exiftool.exe"
           Copy-Item $pastaFiles.FullName -Destination "exiftool_files" -Recurse
 
