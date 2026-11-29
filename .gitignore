@@ -13,3 +13,9 @@ __pycache__/
 *.pyc
 .venv/
 venv/
+
+# Artefatos gerados ao empacotar o .exe localmente com o PyInstaller
+# (o build "oficial" roda no GitHub Actions, veja .github/workflows/build-exe.yml)
+build/
+dist/
+*.spec

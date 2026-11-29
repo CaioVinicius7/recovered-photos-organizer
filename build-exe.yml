@@ -1,0 +1,58 @@
+name: Build .exe (Windows)
+
+# Dispara automaticamente ao publicar uma tag de versão (ex.: v1.0.0), e
+# também pode ser disparado manualmente pela aba "Actions" do GitHub para
+# testar o build antes de criar uma tag.
+"on":
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write  # necessário para anexar o .exe a uma Release
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Baixar o código do repositório
+        uses: actions/checkout@v4
+
+      - name: Instalar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Instalar o PyInstaller
+        run: pip install pyinstaller
+
+      - name: Baixar e preparar o ExifTool
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          Invoke-WebRequest -Uri "https://exiftool.org/exiftool-13.64_64.zip" -OutFile exiftool.zip
+          Expand-Archive -Path exiftool.zip -DestinationPath exiftool_extraido
+          $pasta = Get-ChildItem -Path exiftool_extraido -Directory | Select-Object -First 1
+          Copy-Item "$($pasta.FullName)\exiftool(-k).exe" -Destination "exiftool.exe"
+          Copy-Item "$($pasta.FullName)\exiftool_files" -Destination "exiftool_files" -Recurse
+
+      - name: Empacotar o .exe com o PyInstaller
+        run: >
+          pyinstaller --onefile --windowed
+          --name "OrganizadorDeFotosRecuperadas"
+          --add-data "exiftool.exe;."
+          --add-data "exiftool_files;exiftool_files"
+          gui_app.py
+
+      - name: Disponibilizar o .exe como artefato do workflow
+        uses: actions/upload-artifact@v4
+        with:
+          name: OrganizadorDeFotosRecuperadas-windows
+          path: dist/OrganizadorDeFotosRecuperadas.exe
+
+      - name: Anexar o .exe à Release (quando a tag for publicada)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/OrganizadorDeFotosRecuperadas.exe
