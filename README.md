@@ -17,15 +17,24 @@ Você tem uma pasta cheia de fotos recuperadas de um cartão SD (arquivos
 
 1. Olha a data e a hora de cada foto (guardada dentro do próprio arquivo).
 2. Coloca as fotos em ordem, da mais antiga para a mais recente.
-3. Renomeia cada foto para `IMG_1`, `IMG_2`, `IMG_3`... nessa ordem.
+3. Renomeia cada foto para `IMG_0001`, `IMG_0002`, `IMG_0003`... nessa ordem
+   (sempre com 4 dígitos).
 4. Se uma foto tiver os dois arquivos (`.jpg` e `.cr3`), os dois recebem o
-   mesmo número, por exemplo `IMG_10.JPG` e `IMG_10.CR3`.
-5. Copia tudo (sem apagar os arquivos originais) para uma pasta nova chamada
-   `DCIM`, dentro do destino que você escolher.
+   mesmo número, por exemplo `IMG_0010.JPG` e `IMG_0010.CR3`.
+5. Copia tudo (sem apagar os arquivos originais) para a estrutura
+   `DCIM/100CANON/`, dentro do destino que você escolher.
 
 Arquivos que não têm informação de data (geralmente fotos corrompidas ou
 sobras do processo de recuperação) vão para uma pasta separada chamada
 `SEM_METADATA`, para não atrapalhar a numeração.
+
+> **Por que `DCIM/100CANON/` e não só `DCIM/`?** Esse é o padrão (chamado DCF)
+> que as câmeras usam para reconhecer fotos num cartão de memória. Seguindo
+> essa estrutura, existe uma chance maior de a câmera ler o cartão de volta
+> caso você queira colocar as fotos organizadas nele — mas **não há garantia**,
+> já que a câmera também usa contadores internos próprios que não conseguimos
+> recriar. Se passar de 9.999 fotos, o script cria automaticamente uma nova
+> subpasta (`101CANON`, `102CANON`...), do mesmo jeito que a câmera faria.
 
 ---
 
@@ -177,7 +186,7 @@ sempre o primeiro passo antes de rodar de verdade.
 5. No final, aparece um **resumo**, parecido com este:
    ```
    Resumo
-     Fotos numeradas (IMG_1 a IMG_842): 842
+     Fotos numeradas: 842 (DCIM/100CANON, de IMG_0001 até IMG_0842 por pasta)
        - pares JPG + CR3 ....... 600
        - só JPG ................ 120
        - só CR3 ................ 122
@@ -194,8 +203,8 @@ sempre o primeiro passo antes de rodar de verdade.
 - O número de **"sem metadados"** está muito alto? Pode ser normal (fotos
   corrompidas na recuperação), mas se parecer alto demais, copie o resumo e
   me envie para eu dar uma olhada antes de continuar.
-- Abra o arquivo CSV e veja algumas linhas: os pares `IMG_x.JPG` /
-  `IMG_x.CR3` devem ter o mesmo número.
+- Abra o arquivo CSV e veja algumas linhas: os pares `IMG_XXXX.JPG` /
+  `IMG_XXXX.CR3` devem ter o mesmo número.
 
 ---
 
@@ -226,10 +235,15 @@ Concluído! Relatório: D:\fotos-organizadas\relatorio_AAAAMMDD_HHMMSS.csv
 
 ```
 fotos-organizadas/
-├── DCIM/              ← suas fotos organizadas: IMG_1.JPG, IMG_1.CR3, IMG_2.JPG...
-├── SEM_METADATA/       ← fotos sem data (nome original mantido)
-└── relatorio_....csv   ← lista de tudo que foi copiado (abre no Excel)
+├── DCIM/
+│   └── 100CANON/        ← suas fotos organizadas: IMG_0001.JPG, IMG_0001.CR3, IMG_0002.JPG...
+├── SEM_METADATA/        ← fotos sem data (nome original mantido)
+└── relatorio_....csv    ← lista de tudo que foi copiado (abre no Excel)
 ```
+
+Se você tiver mais de 9.999 fotos, aparecerão subpastas extras dentro de
+`DCIM/`, como `101CANON/`, `102CANON/` etc. — é esperado, e segue o mesmo
+padrão que a própria câmera usaria.
 
 ---
 

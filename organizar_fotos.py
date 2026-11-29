@@ -11,9 +11,18 @@ O que faz:
   2. Lê os metadados de todos os arquivos com o ExifTool (uma única chamada).
   3. Agrupa o JPG e o CR3 da mesma foto (mesma câmera + data/hora + fração de
      segundo) em uma "captura".
-  4. Ordena as capturas da mais antiga para a mais recente e numera: IMG_1, IMG_2...
-     O JPG e o CR3 da mesma foto recebem o mesmo número (IMG_10.JPG / IMG_10.CR3).
-  5. Copia (ou move, com --move/-m) tudo para <destino>/DCIM/.
+  4. Ordena as capturas da mais antiga para a mais recente e numera, seguindo o
+     padrão DCF (Design rule for Camera File systems) usado pelas câmeras:
+     <destino>/DCIM/100CANON/IMG_0001.JPG, IMG_0002.JPG... (4 dígitos sempre).
+     O JPG e o CR3 da mesma foto recebem o mesmo número. A cada 9999 capturas,
+     uma nova subpasta é criada (101CANON, 102CANON...), como a própria câmera
+     faria.
+  5. Copia (ou move, com --move/-m) tudo para essa estrutura.
+
+Por que o padrão DCF importa: só com essa estrutura exata (subpasta numerada +
+nomes de 4 dígitos) uma câmera consegue reconhecer as fotos se o cartão for
+reutilizado nela. Mesmo seguindo o padrão, não há garantia de 100% de
+compatibilidade — a câmera também usa contadores internos próprios.
 
 Regras adicionais:
   - Arquivos sem data nos metadados (corrompidos, prévias extraídas de CR3 etc.)
@@ -60,6 +69,25 @@ EXTENSIONS = JPG_EXTENSIONS | RAW_EXTENSIONS
 PHOTOS_FOLDER = "DCIM"
 NO_METADATA_FOLDER = "SEM_METADATA"
 PREFIX = "IMG_"
+
+# Estrutura exigida pelo padrão DCF (Design rule for Camera File systems),
+# usado pelas câmeras para reconhecer fotos num cartão: uma subpasta numerada
+# dentro de DCIM (ex.: "100CANON") e nomes de arquivo com 4 dígitos
+# (IMG_0001.JPG). Sem isso a câmera ignora os arquivos.
+CAMERA_FOLDER_SUFFIX = "CANON"
+CAMERA_FOLDER_START = 100       # primeira subpasta: 100CANON
+CAPTURES_PER_FOLDER = 9999      # cada subpasta aceita no máximo IMG_0001..IMG_9999
+
+
+def camera_folder(number: int) -> str:
+    """Nome da subpasta DCF para a captura de número `number` (1-based)."""
+    index = CAMERA_FOLDER_START + (number - 1) // CAPTURES_PER_FOLDER
+    return f"{index}{CAMERA_FOLDER_SUFFIX}"
+
+
+def camera_local_number(number: int) -> int:
+    """Número do arquivo (1-9999) dentro da subpasta DCF correspondente."""
+    return ((number - 1) % CAPTURES_PER_FOLDER) + 1
 
 TAGS = [
     "DateTimeOriginal",
@@ -370,8 +398,10 @@ def build_operations(plan: Plan, dest: Path) -> list:
     no_meta_folder = dest / NO_METADATA_FOLDER
 
     for cap in plan.captures:
+        folder = photos_folder / camera_folder(cap.number)
+        local_number = camera_local_number(cap.number)
         for f in cap.files:
-            new_path = photos_folder / f"{PREFIX}{cap.number}.{f.kind}"
+            new_path = folder / f"{PREFIX}{local_number:04d}.{f.kind}"
             status = "par JPG+CR3" if cap.jpg and cap.cr3 else f"só {f.kind}"
             ops.append((f.path, new_path, status, f.date))
 
@@ -506,9 +536,20 @@ def main(argv=None) -> int:
     pairs = sum(1 for c in plan.captures if c.jpg and c.cr3)
     jpg_only = sum(1 for c in plan.captures if c.jpg and not c.cr3)
     cr3_only = sum(1 for c in plan.captures if c.cr3 and not c.jpg)
+    if plan.captures:
+        first_folder = camera_folder(1)
+        last_folder = camera_folder(len(plan.captures))
+        if first_folder == last_folder:
+            pasta_desc = f"DCIM/{first_folder}"
+        else:
+            pasta_desc = f"DCIM/{first_folder} até DCIM/{last_folder}"
+        nomeacao = (f"{pasta_desc}, de {PREFIX}0001 até "
+                    f"{PREFIX}{camera_local_number(len(plan.captures)):04d} por pasta")
+    else:
+        nomeacao = "nenhuma"
     print(f"""
 Resumo
-  Fotos numeradas (IMG_1 a IMG_{len(plan.captures)}): {len(plan.captures)}
+  Fotos numeradas: {len(plan.captures)} ({nomeacao})
     - pares JPG + CR3 ....... {pairs}
     - só JPG ................ {jpg_only}
     - só CR3 ................ {cr3_only}
