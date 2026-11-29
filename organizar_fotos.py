@@ -196,6 +196,13 @@ def find_exiftool() -> str:
 
 BATCH_SIZE = 150  # arquivos por chamada ao ExifTool; controla a granularidade do progresso
 
+# No Windows, uma janela de prompt pisca na tela a cada chamada de subprocesso
+# quando o programa principal roda sem console (caso do .exe da interface
+# gráfica). Esta flag evita que essa janela apareça.
+_SUBPROCESS_FLAGS = {}
+if sys.platform.startswith("win"):
+    _SUBPROCESS_FLAGS["creationflags"] = subprocess.CREATE_NO_WINDOW
+
 
 def _read_batch(exiftool: str, files: list) -> list:
     """Chama o ExifTool uma vez para um lote de arquivos e devolve a lista de itens JSON."""
@@ -213,6 +220,7 @@ def _read_batch(exiftool: str, files: list) -> list:
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             stdin=subprocess.DEVNULL,
+            **_SUBPROCESS_FLAGS,
         )
     finally:
         os.unlink(argfile)
