@@ -226,11 +226,15 @@ def _read_batch(exiftool: str, files: list) -> list:
         raise SystemExit(f"Não consegui interpretar a saída do ExifTool: {e}")
 
 
-def read_metadata(exiftool: str, files: list) -> dict:
+def read_metadata(exiftool: str, files: list, on_progress=None) -> dict:
     """Lê os metadados de todos os arquivos, em lotes, mostrando o progresso.
 
     Os caminhos de cada lote são passados por um arquivo de argumentos em UTF-8,
     o que evita problemas com acentos e com o limite de tamanho da linha de comando.
+
+    `on_progress`, se informado, é chamado como on_progress(processed, total) a
+    cada lote, no lugar da impressão padrão no console (usado pela interface
+    gráfica). Sem esse parâmetro, o comportamento continua o mesmo de sempre.
     """
     total = len(files)
     if not total:
@@ -245,9 +249,13 @@ def read_metadata(exiftool: str, files: list) -> dict:
             if source:
                 result[os.path.normcase(os.path.abspath(source))] = item
         processed += len(batch)
-        percentage = processed * 100 // total
-        print(f"    {processed}/{total} arquivos lidos ({percentage}%)", end="\r", flush=True)
-    print()
+        if on_progress:
+            on_progress(processed, total)
+        else:
+            percentage = processed * 100 // total
+            print(f"    {processed}/{total} arquivos lidos ({percentage}%)", end="\r", flush=True)
+    if not on_progress:
+        print()
     return result
 
 
@@ -415,7 +423,9 @@ def build_operations(plan: Plan, dest: Path) -> list:
     return ops
 
 
-def execute(ops: list, move: bool, dry_run: bool) -> int:
+def execute(ops: list, move: bool, dry_run: bool, on_progress=None) -> int:
+    """`on_progress`, se informado, é chamado como on_progress(done, total) a cada
+    arquivo copiado/movido, no lugar da impressão padrão no console."""
     total = sum(1 for _, d, _, _ in ops if d is not None)
     done = 0
     for src, dest, _, _ in ops:
@@ -427,10 +437,12 @@ def execute(ops: list, move: bool, dry_run: bool) -> int:
         else:
             shutil.copy2(src, dest)
         done += 1
-        if done % 20 == 0 or done == total:
+        if on_progress:
+            on_progress(done, total)
+        elif done % 20 == 0 or done == total:
             percentage = done * 100 // total
             print(f"    {done}/{total} arquivos copiados ({percentage}%)", end="\r", flush=True)
-    if done:
+    if done and not on_progress:
         print()
     return done
 
