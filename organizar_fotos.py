@@ -226,8 +226,13 @@ def _read_batch(exiftool: str, files: list) -> list:
         os.unlink(argfile)
 
     output = proc.stdout.decode("utf-8", errors="replace").strip()
-    if not output:
-        return []
+    if proc.returncode != 0 or not output:
+        stderr = proc.stderr.decode("utf-8", errors="replace").strip()
+        detalhe = stderr or "(sem mensagem de erro; o ExifTool não produziu saída nenhuma)"
+        raise SystemExit(
+            f"O ExifTool falhou ao ler um lote de {len(files)} arquivo(s) "
+            f"(código de saída {proc.returncode}): {detalhe}"
+        )
     try:
         return json.loads(output)
     except json.JSONDecodeError as e:

@@ -258,6 +258,12 @@ class App:
                 self.queue.put(("done", result, Path(dest)))
             except OperationCancelled:
                 self.queue.put(("cancelled",))
+            except SystemExit as e:
+                # organizar_fotos.py usa SystemExit para erros "amigáveis"
+                # (ex.: ExifTool não encontrado, ExifTool falhou). O texto do
+                # erro fica em e.code.
+                msg = e.code if isinstance(e.code, str) else str(e.code)
+                self.queue.put(("error", msg))
             except Exception as e:  # noqa: BLE001
                 self.queue.put(("error", str(e)))
 
