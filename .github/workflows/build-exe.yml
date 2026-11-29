@@ -10,7 +10,7 @@ name: Build .exe (Windows)
   workflow_dispatch: {}
 
 permissions:
-  contents: write # necessário para anexar o .exe a uma Release
+  contents: write  # necessário para anexar o .exe a uma Release
 
 jobs:
   build:
@@ -36,8 +36,7 @@ jobs:
           # A versão do ExifTool muda com frequência e o arquivo some do
           # exiftool.org assim que uma nova versão sai, então descobrimos o
           # nome do arquivo atual na própria página em vez de fixar uma
-          # versão, e baixamos pelo espelho do SourceForge (que é para onde
-          # o próprio exiftool.org aponta atualmente).
+          # versão.
           $pagina = Invoke-WebRequest -Uri "https://exiftool.org/" -UserAgent $ua -UseBasicParsing
           if ($pagina.Content -notmatch "exiftool-([\d.]+)_64\.zip") {
             throw "Não foi possível encontrar o nome do arquivo do ExifTool na página exiftool.org"
@@ -46,7 +45,12 @@ jobs:
           $nomeArquivo = "exiftool-${versao}_64.zip"
           Write-Host "Versao do ExifTool detectada: $versao ($nomeArquivo)"
 
+          # oliverbetz.de hospeda o mesmo arquivo diretamente (sem a página
+          # intermediária do SourceForge, que costuma bloquear com erro 403
+          # os servidores usados pelo GitHub Actions), por isso vem primeiro;
+          # exiftool.org e SourceForge ficam como alternativas de reserva.
           $urls = @(
+            "https://oliverbetz.de/cms/files/Artikel/ExifTool-for-Windows/$nomeArquivo",
             "https://exiftool.org/$nomeArquivo",
             "https://sourceforge.net/projects/exiftool/files/$nomeArquivo/download"
           )
