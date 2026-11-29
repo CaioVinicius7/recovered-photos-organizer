@@ -31,11 +31,16 @@ import organizar_fotos as core
 APP_TITLE = "Organizador de Fotos Recuperadas (Canon JPG/CR3)"
 
 
+class OperationCancelled(Exception):
+    """Levantada quando o usuário clica em "Cancelar" durante o processo."""
+
+
 # --------------------------------------------------------------------------- #
 # Lógica (reaproveita as funções de organizar_fotos.py, só trocando
 # print()/input() por callbacks que a interface gráfica consegue ler)
 # --------------------------------------------------------------------------- #
-def run_organize(source: Path, dest: Path, dry_run: bool, move: bool, log, progress, confirm) -> dict:
+def run_organize(source: Path, dest: Path, dry_run: bool, move: bool, log, progress, confirm,
+                  should_cancel=lambda: False) -> dict:
     source = source.expanduser().resolve()
     dest = dest.expanduser().resolve()
     if not source.is_dir():
@@ -60,11 +65,17 @@ def run_organize(source: Path, dest: Path, dry_run: bool, move: bool, log, progr
         return {"found": 0}
     log(f"    {len(paths)} arquivos encontrados.")
 
+    def _on_progress_metadados(done, total):
+        if should_cancel():
+            raise OperationCancelled()
+        progress("Lendo metadados", done, total)
+
     log("2/4 Lendo metadados (pode levar alguns minutos)...")
-    metadata = core.read_metadata(
-        exiftool, paths, on_progress=lambda done, total: progress("Lendo metadados", done, total)
-    )
+    metadata = core.read_metadata(exiftool, paths, on_progress=_on_progress_metadados)
     files = core.build_files(paths, metadata)
+
+    if should_cancel():
+        raise OperationCancelled()
 
     log("3/4 Verificando duplicatas e pareando JPG + CR3...")
     core.mark_duplicates(files)
@@ -96,11 +107,13 @@ def run_organize(source: Path, dest: Path, dry_run: bool, move: bool, log, progr
         log("Cancelado. Nada foi alterado.")
         return {"cancelled": True}
 
+    def _on_progress_copia(done, total):
+        if should_cancel():
+            raise OperationCancelled()
+        progress("Copiando" if not move else "Movendo", done, total)
+
     log(f"4/4 {'Movendo' if move else 'Copiando'} arquivos...")
-    core.execute(
-        ops, move=move, dry_run=False,
-        on_progress=lambda done, total: progress("Copiando" if not move else "Movendo", done, total),
-    )
+    core.execute(ops, move=move, dry_run=False, on_progress=_on_progress_copia)
     report = core.write_report(ops, dest, dry_run=False)
     log(f"Concluído! Relatório: {report}")
     return {"report": report, "dry_run": False}
@@ -131,6 +144,7 @@ class App:
         self.queue: "queue.Queue" = queue.Queue()
         self.busy = False
         self.last_dest: Path | None = None
+        self.cancel_event = threading.Event()
 
         frame = ttk.Frame(root)
         frame.pack(fill="both", expand=True, padx=12, pady=12)
@@ -154,14 +168,23 @@ class App:
         self.organize_button = ttk.Button(frame, text="Iniciar", command=self._start_organize)
         self.organize_button.grid(row=5, column=0, sticky="w", pady=(0, 8))
 
+        self.cancel_button = ttk.Button(frame, text="Cancelar", command=self._cancel_organize,
+                                        state="disabled")
+        self.cancel_button.grid(row=5, column=1, sticky="w", pady=(0, 8))
+
         self.open_dest_button = ttk.Button(frame, text="Abrir pasta de destino",
                                             command=self._open_last_dest, state="disabled")
-        self.open_dest_button.grid(row=5, column=1, sticky="w", pady=(0, 8))
+        self.open_dest_button.grid(row=5, column=2, sticky="w", pady=(0, 8))
 
         self.organize_progress = ttk.Progressbar(frame, mode="determinate")
-        self.organize_progress.grid(row=6, column=0, columnspan=3, sticky="ew", pady=(0, 8))
+        self.organize_progress.grid(row=6, column=0, columnspan=3, sticky="ew")
 
-        self.organize_log = self._log_box(frame, row=7)
+        self.progress_label_var = tk.StringVar(value="")
+        ttk.Label(frame, textvariable=self.progress_label_var).grid(
+            row=7, column=0, columnspan=3, sticky="w", pady=(0, 8)
+        )
+
+        self.organize_log = self._log_box(frame, row=8)
 
         frame.columnconfigure(1, weight=1)
 
@@ -195,6 +218,7 @@ class App:
     def _set_busy(self, busy: bool):
         self.busy = busy
         self.organize_button.configure(state="disabled" if busy else "normal")
+        self.cancel_button.configure(state="normal" if busy else "disabled")
 
     # -------------------------------------------------------------- ações
     def _start_organize(self):
@@ -210,7 +234,9 @@ class App:
         self.organize_log.delete("1.0", "end")
         self.organize_log.configure(state="disabled")
         self.organize_progress.configure(value=0, maximum=100)
+        self.progress_label_var.set("")
         self.open_dest_button.configure(state="disabled")
+        self.cancel_event = threading.Event()
         self._set_busy(True)
 
         dry_run = self.dry_run_var.get()
@@ -227,12 +253,26 @@ class App:
                 return self._confirm_sync(question)
 
             try:
-                result = run_organize(Path(source), Path(dest), dry_run, move, log, progress, confirm)
+                result = run_organize(Path(source), Path(dest), dry_run, move, log, progress, confirm,
+                                       should_cancel=self.cancel_event.is_set)
                 self.queue.put(("done", result, Path(dest)))
+            except OperationCancelled:
+                self.queue.put(("cancelled",))
             except Exception as e:  # noqa: BLE001
                 self.queue.put(("error", str(e)))
 
         threading.Thread(target=worker, daemon=True).start()
+
+    def _cancel_organize(self):
+        if not self.busy or self.cancel_event.is_set():
+            return
+        self.cancel_event.set()
+        self.cancel_button.configure(state="disabled")
+        self._append_log(
+            self.organize_log,
+            "Cancelando... (aguardando o ponto seguro mais próximo para parar; "
+            "arquivos já copiados até agora permanecem no destino)",
+        )
 
     def _open_last_dest(self):
         if self.last_dest:
@@ -262,6 +302,8 @@ class App:
                     _, stage, done, total = item
                     if total:
                         self.organize_progress.configure(maximum=total, value=done)
+                        percentual = done * 100 // total
+                        self.progress_label_var.set(f"{stage}: {done}/{total} ({percentual}%)")
 
                 elif kind == "confirm":
                     _, question, result, event = item
@@ -272,6 +314,10 @@ class App:
                     _, result, dest = item
                     self._set_busy(False)
                     self.organize_progress.configure(value=self.organize_progress["maximum"])
+                    if self.progress_label_var.get():
+                        self.progress_label_var.set(
+                            self.progress_label_var.get().rsplit("(", 1)[0] + "(100%)"
+                        )
                     if result and result.get("report"):
                         self.last_dest = dest
                         self.open_dest_button.configure(state="normal")
@@ -281,6 +327,10 @@ class App:
                     self._set_busy(False)
                     self._append_log(self.organize_log, f"ERRO: {msg}")
                     messagebox.showerror(APP_TITLE, msg)
+
+                elif kind == "cancelled":
+                    self._set_busy(False)
+                    self._append_log(self.organize_log, "Processo cancelado pelo usuário.")
 
         except queue.Empty:
             pass
