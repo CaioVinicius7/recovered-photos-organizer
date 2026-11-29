@@ -1,0 +1,15 @@
+# ExifTool baixado localmente (não deve ir para o repositório: é grande e é
+# baixado por cada pessoa a partir do site oficial, veja o README.md)
+exiftool*/
+exiftool.exe
+exiftool(-k).exe
+
+# Relatórios e simulações gerados pelo script
+relatorio_*.csv
+simulacao_*.csv
+
+# Arquivos de ambiente Python
+__pycache__/
+*.pyc
+.venv/
+venv/
