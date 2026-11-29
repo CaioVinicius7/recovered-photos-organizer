@@ -10,7 +10,7 @@ name: Build .exe (Windows)
   workflow_dispatch: {}
 
 permissions:
-  contents: write  # necessário para anexar o .exe a uma Release
+  contents: write # necessário para anexar o .exe a uma Release
 
 jobs:
   build:
@@ -31,7 +31,40 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          Invoke-WebRequest -Uri "https://exiftool.org/exiftool-13.64_64.zip" -OutFile exiftool.zip
+          $ua = "Mozilla/5.0"
+
+          # A versão do ExifTool muda com frequência e o arquivo some do
+          # exiftool.org assim que uma nova versão sai, então descobrimos o
+          # nome do arquivo atual na própria página em vez de fixar uma
+          # versão, e baixamos pelo espelho do SourceForge (que é para onde
+          # o próprio exiftool.org aponta atualmente).
+          $pagina = Invoke-WebRequest -Uri "https://exiftool.org/" -UserAgent $ua -UseBasicParsing
+          if ($pagina.Content -notmatch "exiftool-([\d.]+)_64\.zip") {
+            throw "Não foi possível encontrar o nome do arquivo do ExifTool na página exiftool.org"
+          }
+          $versao = $Matches[1]
+          $nomeArquivo = "exiftool-${versao}_64.zip"
+          Write-Host "Versao do ExifTool detectada: $versao ($nomeArquivo)"
+
+          $urls = @(
+            "https://exiftool.org/$nomeArquivo",
+            "https://sourceforge.net/projects/exiftool/files/$nomeArquivo/download"
+          )
+          $baixado = $false
+          foreach ($url in $urls) {
+            try {
+              Write-Host "Tentando baixar de: $url"
+              Invoke-WebRequest -Uri $url -OutFile exiftool.zip -UserAgent $ua -MaximumRedirection 5
+              $baixado = $true
+              break
+            } catch {
+              Write-Host "Falhou: $($_.Exception.Message)"
+            }
+          }
+          if (-not $baixado) {
+            throw "Não foi possível baixar o ExifTool de nenhuma das fontes tentadas."
+          }
+
           Expand-Archive -Path exiftool.zip -DestinationPath exiftool_extraido
           $pasta = Get-ChildItem -Path exiftool_extraido -Directory | Select-Object -First 1
           Copy-Item "$($pasta.FullName)\exiftool(-k).exe" -Destination "exiftool.exe"
