@@ -150,9 +150,52 @@ class Plan:
 # --------------------------------------------------------------------------- #
 # ExifTool
 # --------------------------------------------------------------------------- #
+def _preparar_exiftool_persistente(origem_exe: Path) -> Path:
+    """No .exe empacotado (PyInstaller --onefile), o ExifTool e a pasta
+    'exiftool_files' vêm dentro da pasta temporária de extração (_MEIxxxxx),
+    que é recriada do zero a cada execução do programa. O lançador do
+    ExifTool no Windows tem se mostrado instável quando roda de dentro dessa
+    pasta temporária (erro "Can't locate strict.pm in @INC"), mesmo com o
+    diretório de trabalho correto.
+
+    Para evitar isso, copiamos o ExifTool uma única vez para uma pasta fixa
+    e estável em %LOCALAPPDATA%, e passamos a rodar sempre a partir dali —
+    o mesmo tipo de local onde uma instalação manual do ExifTool funciona
+    normalmente. Nas próximas execuções, se a cópia já existir e tiver o
+    mesmo tamanho, ela não é refeita.
+    """
+    pasta_files_origem = origem_exe.parent / "exiftool_files"
+    if not pasta_files_origem.is_dir():
+        return origem_exe  # formato antigo (PAR), sem pasta de suporte: nada a fazer
+
+    base = os.environ.get("LOCALAPPDATA") or tempfile.gettempdir()
+    destino_dir = Path(base) / "OrganizadorDeFotosRecuperadas" / "exiftool"
+    destino_exe = destino_dir / origem_exe.name
+    destino_files = destino_dir / "exiftool_files"
+
+    try:
+        precisa_copiar = (
+            not destino_exe.is_file()
+            or destino_exe.stat().st_size != origem_exe.stat().st_size
+            or not destino_files.is_dir()
+        )
+        if precisa_copiar:
+            destino_dir.mkdir(parents=True, exist_ok=True)
+            if destino_files.exists():
+                shutil.rmtree(destino_files, ignore_errors=True)
+            shutil.copy2(origem_exe, destino_exe)
+            shutil.copytree(pasta_files_origem, destino_files)
+        return destino_exe
+    except OSError:
+        # Se não conseguirmos copiar por qualquer motivo (permissão, disco
+        # cheio etc.), seguimos com o caminho original em vez de travar.
+        return origem_exe
+
+
 def find_exiftool() -> str:
     """Procura o ExifTool ao lado do script/executável e depois no PATH."""
-    if getattr(sys, "frozen", False):  # executável gerado pelo PyInstaller
+    frozen = getattr(sys, "frozen", False)
+    if frozen:  # executável gerado pelo PyInstaller
         bases = [Path(sys.executable).parent, Path(getattr(sys, "_MEIPASS", "."))]
     else:
         bases = [Path(__file__).resolve().parent]
@@ -165,6 +208,8 @@ def find_exiftool() -> str:
             for name in names:
                 candidate = folder / name
                 if candidate.is_file():
+                    if frozen and os.name == "nt":
+                        return str(_preparar_exiftool_persistente(candidate))
                     return str(candidate)
         # Zip do ExifTool extraído sem renomear: cria 'exiftool.exe' ao lado do
         # 'exiftool(-k).exe' (a versão '-k' pausa no final e não serve para uso automático).

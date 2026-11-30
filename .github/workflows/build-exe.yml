@@ -91,37 +91,22 @@ jobs:
           Copy-Item $exeOriginal.FullName -Destination "exiftool.exe"
           Copy-Item $pastaFiles.FullName -Destination "exiftool_files" -Recurse
 
-      - name: Empacotar o programa com o PyInstaller
-        # IMPORTANTE: não usamos "--onefile". Esse modo extrai o .exe e a
-        # pasta 'exiftool_files' para uma pasta temporária nova e aleatória
-        # (dentro de %TEMP%) toda vez que o programa é aberto, e é exatamente
-        # esse processo de extração repetida de muitos arquivos pequenos
-        # (os módulos do Perl usados pelo ExifTool) que causa falhas
-        # intermitentes como "Can't locate strict.pm in @INC" — um problema
-        # conhecido do lançador do ExifTool quando chamado por outros
-        # programas (não é um bug só nosso). Usando o modo padrão (pasta),
-        # o ExifTool fica sempre numa pasta fixa ao lado do programa,
-        # igual a quando é usado manualmente, sem essa extração repetida.
+      - name: Empacotar o .exe com o PyInstaller
         run: >
-          pyinstaller --windowed
+          pyinstaller --onefile --windowed
           --name "OrganizadorDeFotosRecuperadas"
           --add-data "exiftool.exe;."
           --add-data "exiftool_files;exiftool_files"
           gui_app.py
 
-      - name: Compactar a pasta do programa em um .zip
-        shell: pwsh
-        run: |
-          Compress-Archive -Path "dist/OrganizadorDeFotosRecuperadas/*" -DestinationPath "OrganizadorDeFotosRecuperadas-windows.zip"
-
-      - name: Disponibilizar o .zip como artefato do workflow
+      - name: Disponibilizar o .exe como artefato do workflow
         uses: actions/upload-artifact@v4
         with:
           name: OrganizadorDeFotosRecuperadas-windows
-          path: OrganizadorDeFotosRecuperadas-windows.zip
+          path: dist/OrganizadorDeFotosRecuperadas.exe
 
-      - name: Anexar o .zip à Release (quando a tag for publicada)
+      - name: Anexar o .exe à Release (quando a tag for publicada)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: OrganizadorDeFotosRecuperadas-windows.zip
+          files: dist/OrganizadorDeFotosRecuperadas.exe

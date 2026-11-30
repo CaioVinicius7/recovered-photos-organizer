@@ -28,18 +28,13 @@ terminal.
 1. Acesse a página **["Releases"](../../releases)** deste repositório no
    GitHub (fica no menu à direita da página principal).
 2. Na versão mais recente, baixe o arquivo
-   `OrganizadorDeFotosRecuperadas-windows.zip`.
-3. **Extraia o `.zip` inteiro** para uma pasta (botão direito → "Extrair
-   tudo..."). O programa precisa dos outros arquivos que vêm junto na mesma
-   pasta — não copie só o `.exe` sozinho para outro lugar, mova a pasta
-   inteira se quiser movê-la.
-4. Dentro da pasta extraída, dê **dois cliques** em
-   `OrganizadorDeFotosRecuperadas.exe` para abrir o programa. O Windows pode
-   mostrar um aviso de segurança ("O Windows protegeu o computador"), porque
-   o arquivo não tem uma assinatura digital paga — isso é normal para
+   `OrganizadorDeFotosRecuperadas.exe`.
+3. Dê **dois cliques** no arquivo baixado para abrir o programa. O Windows
+   pode mostrar um aviso de segurança ("O Windows protegeu o computador"),
+   porque o arquivo não tem uma assinatura digital paga — isso é normal para
    programas pequenos e gratuitos. Clique em **"Mais informações"** e depois
    em **"Executar assim mesmo"**.
-5. Na janela que abrir:
+4. Na janela que abrir:
    - Clique em **"Procurar..."** para escolher a pasta com as fotos
      recuperadas.
    - Clique em **"Procurar..."** de novo para escolher a pasta de destino
@@ -47,14 +42,14 @@ terminal.
    - Deixe a opção **"Apenas simular"** marcada na primeira vez, para
      conferir o resultado antes de copiar de verdade.
    - Clique em **"Iniciar"**.
-6. Acompanhe o andamento na caixa de texto e na barra de progresso. No final,
+5. Acompanhe o andamento na caixa de texto e na barra de progresso. No final,
    revise o resumo. Se estiver tudo certo, desmarque "Apenas simular" e clique
    em "Iniciar" de novo para copiar os arquivos de fato — o programa vai
    pedir uma confirmação antes de copiar.
-7. Use o botão **"Abrir pasta de destino"** para ver o resultado direto no
+6. Use o botão **"Abrir pasta de destino"** para ver o resultado direto no
    Explorador de Arquivos.
 
-A pasta já vem com o Python e o ExifTool embutidos dentro dela — não é
+O `.exe` já vem com o Python e o ExifTool embutidos dentro dele — não é
 necessário instalar nada a mais. Se quiser entender o que acontece por trás
 (a mesma lógica explicada no restante deste guia, só que com uma janela em
 vez do terminal), o código-fonte da interface está em `gui_app.py`.
