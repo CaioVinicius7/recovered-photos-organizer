@@ -220,6 +220,15 @@ def _read_batch(exiftool: str, files: list) -> list:
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             stdin=subprocess.DEVNULL,
+            # O lançador do ExifTool no Windows localiza a pasta 'exiftool_files'
+            # (com os módulos do Perl) de forma relativa ao diretório de trabalho
+            # atual, não ao caminho do próprio executável. Sem fixar o 'cwd' aqui,
+            # ele herda o diretório de onde o programa foi aberto (ex.: a Área de
+            # Trabalho), que não tem relação com a pasta onde o ExifTool está de
+            # fato (dentro da pasta temporária do .exe empacotado), causando o erro
+            # "Can't locate strict.pm in @INC". Forçamos o cwd para a pasta que
+            # realmente contém o exiftool.exe e a 'exiftool_files' ao lado dele.
+            cwd=os.path.dirname(os.path.abspath(exiftool)) or None,
             **_SUBPROCESS_FLAGS,
         )
     finally:
